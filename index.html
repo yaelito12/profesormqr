@@ -103,23 +103,6 @@
             </div>
 
             <div class="p-4 sm:p-8 overflow-y-auto max-h-[calc(90vh-150px)]">
-                <!-- Agregar alumno -->
-                <div class="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl p-4 sm:p-6 mb-6 border border-indigo-100">
-                    <h4 class="font-bold text-lg sm:text-xl text-indigo-900 mb-4 flex items-center gap-2">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path>
-                        </svg>
-                        Agregar Nuevo Alumno
-                    </h4>
-                    <div class="grid sm:grid-cols-2 gap-3 sm:gap-4 mb-4">
-                        <input type="text" id="nuevoNumControl" placeholder="Número de Control" class="px-4 py-3 sm:py-4 border-2 border-indigo-200 rounded-xl focus:border-indigo-500 focus:outline-none text-base sm:text-lg font-medium">
-                        <input type="text" id="nuevoNombre" placeholder="Nombre Completo" class="px-4 py-3 sm:py-4 border-2 border-indigo-200 rounded-xl focus:border-indigo-500 focus:outline-none text-base sm:text-lg font-medium">
-                    </div>
-                    <button onclick="agregarAlumno()" class="w-full btn-primary text-white py-3 sm:py-4 rounded-xl font-bold text-base sm:text-lg shadow-lg">
-                        ➕ Agregar Alumno
-                    </button>
-                </div>
-
                 <!-- Buscar -->
                 <div class="mb-6">
                     <div class="relative">
@@ -152,6 +135,9 @@
         let asistencias = JSON.parse(localStorage.getItem('asistencias')) || {};
         let alumnosRegistrados = JSON.parse(localStorage.getItem('alumnosRegistrados')) || {};
         let aulaSeleccionada = null;
+
+        // URL base donde está alojada la página del alumno
+        const URL_BASE_ALUMNO = window.location.origin + window.location.pathname.replace('profesor.html', 'alumno.html');
 
         function guardarDatos() {
             localStorage.setItem('aulas', JSON.stringify(aulas));
@@ -198,8 +184,10 @@
             mostrarMensaje('Aula creada exitosamente', 'success');
         }
 
-        function generarQRCode(codigo) {
-            return `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(codigo)}&bgcolor=ffffff&color=4c1d95&margin=20`;
+        function generarQRCode(aulaId) {
+            // Generar URL que apunta a la página del alumno con el ID del aula
+            const urlAlumno = `${URL_BASE_ALUMNO}?aula=${aulaId}`;
+            return `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(urlAlumno)}&bgcolor=ffffff&color=4c1d95&margin=20`;
         }
 
         function abrirModalAlumnos(aulaId) {
@@ -214,36 +202,8 @@
         function cerrarModal() {
             document.getElementById('modalAlumnos').classList.add('hidden');
             document.body.style.overflow = 'auto';
-            document.getElementById('nuevoNumControl').value = '';
-            document.getElementById('nuevoNombre').value = '';
             document.getElementById('buscarAlumno').value = '';
             aulaSeleccionada = null;
-        }
-
-        function agregarAlumno() {
-            const numControl = document.getElementById('nuevoNumControl').value.trim();
-            const nombre = document.getElementById('nuevoNombre').value.trim();
-
-            if (!numControl || !nombre) {
-                mostrarMensaje('Completa todos los campos', 'error');
-                return;
-            }
-
-            const alumnosAula = alumnosRegistrados[aulaSeleccionada] || [];
-            if (alumnosAula.some(a => a.numeroControl === numControl)) {
-                mostrarMensaje('Este alumno ya está registrado', 'error');
-                return;
-            }
-
-            alumnosAula.push({ numeroControl: numControl, nombre: nombre });
-            alumnosRegistrados[aulaSeleccionada] = alumnosAula;
-            guardarDatos();
-            
-            document.getElementById('nuevoNumControl').value = '';
-            document.getElementById('nuevoNombre').value = '';
-            renderizarAlumnos();
-            renderizarAulas();
-            mostrarMensaje('Alumno agregado exitosamente', 'success');
         }
 
         function eliminarAlumno(numeroControl) {
@@ -273,7 +233,7 @@
             const lista = document.getElementById('listaAlumnos');
 
             if (alumnosFiltrados.length === 0) {
-                lista.innerHTML = '<p class="text-center text-gray-500 py-8 text-lg">No hay alumnos registrados</p>';
+                lista.innerHTML = '<p class="text-center text-gray-500 py-8 text-lg">No hay alumnos registrados. Los alumnos se registrarán automáticamente al escanear el QR.</p>';
                 return;
             }
 
@@ -336,6 +296,15 @@
             mostrarMensaje('Aula eliminada', 'success');
         }
 
+        function copiarURL(aulaId) {
+            const urlAlumno = `${URL_BASE_ALUMNO}?aula=${aulaId}`;
+            navigator.clipboard.writeText(urlAlumno).then(() => {
+                mostrarMensaje('URL copiada al portapapeles', 'success');
+            }).catch(() => {
+                mostrarMensaje('No se pudo copiar la URL', 'error');
+            });
+        }
+
         function renderizarAulas() {
             const container = document.getElementById('aulasContainer');
             
@@ -367,8 +336,14 @@
                         <h3 class="text-xl sm:text-2xl font-bold text-gray-800 mb-4 pr-10">${aula.nombre}</h3>
                         
                         <div class="qr-container rounded-2xl p-4 sm:p-6 mb-4 shadow-inner">
-                            <img src="${generarQRCode(aula.codigo)}" alt="QR Code" class="w-48 sm:w-64 h-48 sm:h-64 mx-auto mb-3 rounded-xl shadow-lg">
-                            <p class="text-center text-xs sm:text-sm text-gray-700 font-mono bg-white rounded-lg py-2 px-3 font-bold">${aula.codigo}</p>
+                            <img src="${generarQRCode(aula.id)}" alt="QR Code" class="w-48 sm:w-64 h-48 sm:h-64 mx-auto mb-3 rounded-xl shadow-lg">
+                            <p class="text-center text-xs text-gray-600 font-semibold mb-2">Los alumnos escanean este QR</p>
+                            <button onclick="copiarURL('${aula.id}')" class="w-full bg-white text-indigo-600 py-2 px-3 rounded-lg font-bold text-sm hover:bg-indigo-50 transition-all flex items-center justify-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                                </svg>
+                                Copiar URL
+                            </button>
                         </div>
 
                         <div class="grid grid-cols-2 gap-3 mb-4">
@@ -419,6 +394,17 @@
                 `;
             }).join('');
         }
+
+        // Escuchar eventos de nueva asistencia
+        window.addEventListener('nuevaAsistencia', (event) => {
+            renderizarAulas();
+            mostrarMensaje('Nueva asistencia registrada', 'success');
+        });
+
+        // Actualizar la vista cada 10 segundos para ver nuevas asistencias
+        setInterval(() => {
+            renderizarAulas();
+        }, 10000);
 
         renderizarAulas();
     </script>
