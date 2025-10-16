@@ -19,11 +19,6 @@
             to { transform: translateX(0); opacity: 1; }
         }
         
-        @keyframes pulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.05); }
-        }
-        
         .animate-fade-in { animation: fadeIn 0.5s ease-out; }
         .animate-slide-in { animation: slideIn 0.3s ease-out; }
         .hover-lift { transition: all 0.3s ease; }
@@ -54,7 +49,6 @@
         }
         
         @media (max-width: 768px) {
-            .mobile-padding { padding: 1rem; }
             h1 { font-size: 1.75rem !important; }
         }
     </style>
@@ -121,6 +115,7 @@
                         </svg>
                         Alumnos Registrados (<span id="contadorAlumnos">0</span>)
                     </h4>
+                    <p class="text-sm text-gray-600 mb-4">Los alumnos se registran automáticamente al escanear el QR</p>
                     <div id="listaAlumnos" class="space-y-3 max-h-80 overflow-y-auto"></div>
                 </div>
             </div>
@@ -131,18 +126,18 @@
     <div id="toast" class="hidden fixed top-4 right-4 z-50 px-6 py-4 rounded-2xl shadow-2xl text-white font-bold max-w-sm"></div>
 
     <script>
-        let aulas = JSON.parse(localStorage.getItem('aulas')) || [];
-        let asistencias = JSON.parse(localStorage.getItem('asistencias')) || {};
-        let alumnosRegistrados = JSON.parse(localStorage.getItem('alumnosRegistrados')) || {};
+        // URL de la página del alumno en GitHub Pages
+        const URL_ALUMNO = 'https://yaelito12.github.io/alumnosmqr/';
+
+        let aulas = JSON.parse(localStorage.getItem('aulas_profesor')) || [];
+        let asistencias = JSON.parse(localStorage.getItem('asistencias_profesor')) || {};
+        let alumnosRegistrados = JSON.parse(localStorage.getItem('alumnos_profesor')) || {};
         let aulaSeleccionada = null;
 
-        // URL base donde está alojada la página del alumno
-        const URL_BASE_ALUMNO = window.location.origin + window.location.pathname.replace('profesor.html', 'alumno.html');
-
         function guardarDatos() {
-            localStorage.setItem('aulas', JSON.stringify(aulas));
-            localStorage.setItem('asistencias', JSON.stringify(asistencias));
-            localStorage.setItem('alumnosRegistrados', JSON.stringify(alumnosRegistrados));
+            localStorage.setItem('aulas_profesor', JSON.stringify(aulas));
+            localStorage.setItem('asistencias_profesor', JSON.stringify(asistencias));
+            localStorage.setItem('alumnos_profesor', JSON.stringify(alumnosRegistrados));
         }
 
         function mostrarMensaje(texto, tipo) {
@@ -172,8 +167,7 @@
 
             const nuevaAula = {
                 id: Date.now().toString(),
-                nombre: nombre,
-                codigo: `AULA-${Date.now()}`
+                nombre: nombre
             };
 
             aulas.push(nuevaAula);
@@ -185,9 +179,8 @@
         }
 
         function generarQRCode(aulaId) {
-            // Generar URL que apunta a la página del alumno con el ID del aula
-            const urlAlumno = `${URL_BASE_ALUMNO}?aula=${aulaId}`;
-            return `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(urlAlumno)}&bgcolor=ffffff&color=4c1d95&margin=20`;
+            const urlCompleta = `${URL_ALUMNO}?aula=${aulaId}`;
+            return `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(urlCompleta)}&bgcolor=ffffff&color=4c1d95&margin=20`;
         }
 
         function abrirModalAlumnos(aulaId) {
@@ -233,7 +226,7 @@
             const lista = document.getElementById('listaAlumnos');
 
             if (alumnosFiltrados.length === 0) {
-                lista.innerHTML = '<p class="text-center text-gray-500 py-8 text-lg">No hay alumnos registrados. Los alumnos se registrarán automáticamente al escanear el QR.</p>';
+                lista.innerHTML = '<p class="text-center text-gray-500 py-8 text-lg">No hay alumnos registrados aún</p>';
                 return;
             }
 
@@ -297,8 +290,8 @@
         }
 
         function copiarURL(aulaId) {
-            const urlAlumno = `${URL_BASE_ALUMNO}?aula=${aulaId}`;
-            navigator.clipboard.writeText(urlAlumno).then(() => {
+            const urlCompleta = `${URL_ALUMNO}?aula=${aulaId}`;
+            navigator.clipboard.writeText(urlCompleta).then(() => {
                 mostrarMensaje('URL copiada al portapapeles', 'success');
             }).catch(() => {
                 mostrarMensaje('No se pudo copiar la URL', 'error');
@@ -395,13 +388,7 @@
             }).join('');
         }
 
-        // Escuchar eventos de nueva asistencia
-        window.addEventListener('nuevaAsistencia', (event) => {
-            renderizarAulas();
-            mostrarMensaje('Nueva asistencia registrada', 'success');
-        });
-
-        // Actualizar la vista cada 10 segundos para ver nuevas asistencias
+        // Actualizar cada 10 segundos
         setInterval(() => {
             renderizarAulas();
         }, 10000);
